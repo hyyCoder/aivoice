@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  QUEUED
+  EXTRACTING
+  ENHANCING
+  MASTERING
+  TRANSCRIBING
+  EXPORTING
+  COMPLETED
+  FAILED
+}
+
+enum SubscriptionPlan {
+  FREE
+  CREATOR
+  STUDIO
+  ENTERPRISE
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String?
+  authProvider  String         @default("clerk")
+  projects      Project[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  notifications Notification[]
+  analytics     AnalyticsEvent[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Project {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  status      JobStatus       @default(QUEUED)
+  audioFiles  AudioFile[]
+  videoFiles  VideoFile[]
+  jobs        ProcessingJob[]
+  exports     Export[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model AudioFile {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceUrl   String
+  enhancedUrl String?
+  mimeType    String
+  sizeBytes   BigInt
+  durationSec Float?
+  waveform    Json?
+  createdAt   DateTime @default(now())
+}
+
+model VideoFile {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceUrl   String
+  enhancedUrl String?
+  mimeType    String
+  sizeBytes   BigInt
+  durationSec Float?
+  resolution  String?
+  createdAt   DateTime @default(now())
+}
+
+model ProcessingJob {
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  status      JobStatus @default(QUEUED)
+  progress    Int       @default(0)
+  pipeline    Json
+  logs        Json?
+  error       String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Export {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind        String
+  url         String
+  transcript  String?
+  subtitles   String?
+  shareToken  String?  @unique
+  createdAt   DateTime @default(now())
+}
+
+model Subscription {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      SubscriptionPlan @default(FREE)
+  provider  String
+  status    String
+  currentPeriodEnd DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+model Payment {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider   String
+  amount     Int
+  currency   String
+  status     String
+  externalId String?  @unique
+  createdAt  DateTime @default(now())
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  payload   Json
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
